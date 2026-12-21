@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f14" />
+  <link rel="manifest" href="manifest.json" />
+  <title>ATR 72-600 Cruise Calc</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #151c24;
+      --accent: #38bdf8;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 16px;
+      background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh;
+    }
+    .app { width: 100%; max-width: 440px; }
+    header {
+      text-align: center; margin-bottom: 16px;
+      border-bottom: 1px solid #26313f; padding-bottom: 10px;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.5px; color: var(--accent); }
+    header p { margin: 4px 0 0; font-size: 0.8rem; color: var(--muted); }
+
+    .controls {
+      background: var(--card); border-radius: 14px; padding: 16px;
+      margin-bottom: 16px; border: 1px solid #222d3a;
+    }
+    .slider-group { margin-bottom: 18px; }
+    .slider-group:last-child { margin-bottom: 0; }
+    .slider-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .slider-label { font-size: 0.9rem; color: var(--muted); font-weight: 600; }
+    .slider-val { font-size: 1.25rem; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      width: 100%; accent-color: var(--accent); height: 6px; border-radius: 4px; cursor: pointer;
+    }
+
+    .grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 16px;
+      border: 1px solid #222d3a; text-align: center;
+    }
+    .card .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .card .value {
+      font-size: 2rem; font-weight: 800; margin: 6px 0 2px;
+      color: var(--accent); font-variant-numeric: tabular-nums;
+    }
+    .card .unit { font-size: 0.8rem; color: var(--muted); }
+
+    .status {
+      margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+      font-size: 0.82rem; text-align: center; background: #1a2430; color: var(--muted);
+    }
+    .status.warn { background: rgba(245, 158, 11, 0.12); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .status.error { background: rgba(239, 68, 68, 0.12); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.35); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>ATR 72-600 | MAX CRUISE</h1>
+      <p>2 Engines • NP 82% • Offline Calculator</p>
+    </header>
+
+    <div class="controls">
+      <!-- סליידר ראשון: משקל -->
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label">משקל (Weight)</span>
+          <span class="slider-val" id="wtVal">23.0 T</span>
+        </div>
+        <!-- כשתוסיף עוד משקלים (למשל 18 עד 23), שנה כאן את min ו-max -->
+        <input type="range" id="wtSlider" min="23" max="23" step="0.5" value="23" />
+      </div>
+
+      <!-- סליידר שני: גובה -->
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label">גובה (FL)</span>
+          <span class="slider-val" id="flVal">FL 160</span>
+        </div>
+        <input type="range" id="flSlider" min="80" max="250" step="10" value="160" />
+      </div>
+
+      <!-- סליידר שלישי: ISA -->
+      <div class="slider-group">
+        <div class="slider-header">
+          <span class="slider-label">Δ ISA (°C)</span>
+          <span class="slider-val" id="isaVal">ISA +0</span>
+        </div>
+        <input type="range" id="isaSlider" min="-10" max="20" step="1" value="0" />
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">Torque (TQ)</div>
+        <div class="value" id="outTq">--</div>
+        <div class="unit">%</div>
+      </div>
+      <div class="card">
+        <div class="label">IAS</div>
+        <div class="value" id="outIas">--</div>
+        <div class="unit">KT</div>
+      </div>
+      <div class="card">
+        <div class="label">TAS</div>
+        <div class="value" id="outTas">--</div>
+        <div class="unit">KT</div>
+      </div>
+      <div class="card">
+        <div class="label">Fuel Flow</div>
+        <div class="value" id="outFf">--</div>
+        <div class="unit">kg/hr (per eng)</div>
+      </div>
+    </div>
+
+    <div id="statusBox" class="status">מוכן לחישוב אופליין</div>
+  </div>
+
+  <script>
+    // מסד הנתונים: כל משקל הוא מפתח (למשל 23)
+    // פורמט כל תא: [TQ%, IAS, FF, TAS]
+    const DATA = {
+      23: {
+        80:  { "-10": [94.5,248,459,270], "-5": [94.5,247,461,272], "0": [94.5,245,464,273], "5": [89.3,239,446,268], "10": [84.2,232,428,263], "15": [79.6,226,412,258], "20": [75.2,219,396,252] },
+        100: { "-10": [94.5,245,453,276], "-5": [94.5,244,456,277], "0": [90.1,238,440,273], "5": [85.5,232,424,268], "10": [80.8,225,408,263], "15": [76.2,219,392,258], "20": [72.1,212,376,252] },
+        120: { "-10": [93.4,242,445,280], "-5": [89.9,237,432,277], "0": [86.0,231,418,273], "5": [82.1,225,404,268], "10": [77.9,219,390,264], "15": [73.6,213,375,258], "20": [69.6,206,361,253] },
+        140: { "-10": [89.2,234,427,280], "-5": [85.9,229,412,277], "0": [82.6,224,400,273], "5": [78.9,219,386,269], "10": [75.3,213,374,265], "15": [71.4,207,360,259], "20": [67.4,200,346,253] },
+        160: { "-10": [84.5,226,406,278], "-5": [81.8,222,394,276], "0": [78.8,217,381,273], "5": [75.7,212,369,269], "10": [72.2,206,356,264], "15": [68.9,200,345,259], "20": [65.0,193,331,252] },
+        180: { "-10": [79.0,217,380,276], "-5": [76.5,212,369,273], "0": [74.0,208,358,270], "5": [71.0,203,347,266], "10": [68.1,197,336,261], "15": [64.8,190,323,255], "20": [61.6,183,313,247] },
+        200: { "-10": [73.2,206,354,271], "-5": [70.9,202,344,268], "0": [68.6,197,334,264], "5": [66.2,192,323,260], "10": [63.5,186,313,254], "15": [60.7,179,303,247], "20": [57.7,170,292,237] },
+        220: { "-10": [67.4,195,327,264], "-5": [65.3,190,318,260], "0": [63.2,185,309,256], "5": [60.9,178,299,250], "10": [58.7,171,291,243], "15": [56.0,161,281,230], "20": null },
+        240: { "-10": [61.7,181,301,254], "-5": [59.6,175,291,248], "0": [57.4,166,283,239], "5": [55.0,156,273,226], "10": null, "15": null, "20": null },
+        250: { "-10": [58.8,173,288,247], "-5": [56.3,163,277,235], "0": null, "5": null, "10": null, "15": null, "20": null }
+      }
+      // להוספת משקל 22 לדוגמה: הוסף כאן "22: { 80: { ... }, ... }"
+    };
+
+    const wtSlider = document.getElementById("wtSlider");
+    const flSlider = document.getElementById("flSlider");
+    const isaSlider = document.getElementById("isaSlider");
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function interpVec(v1, v2, t) {
+      return [0,1,2,3].map(i => lerp(v1[i], v2[i], t));
+    }
+
+    function getBounds(sortedKeys, val) {
+      if (val <= sortedKeys[0]) return [sortedKeys[0], sortedKeys[0], 0];
+      if (val >= sortedKeys[sortedKeys.length - 1]) {
+        const last = sortedKeys[sortedKeys.length - 1];
+        return [last, last, 0];
+      }
+      for (let i = 0; i < sortedKeys.length - 1; i++) {
+        const low = sortedKeys[i], high = sortedKeys[i + 1];
+        if (val >= low && val <= high) {
+          return [low, high, (val - low) / (high - low)];
+        }
+      }
+    }
+
+    function calcForWeight(table, fl, isa) {
+      const flKeys = Object.keys(table).map(Number).sort((a,b) => a-b);
+      const isaKeys = [-10, -5, 0, 5, 10, 15, 20];
+
+      const [flLow, flHigh, tFl] = getBounds(flKeys, fl);
+      const [isaLow, isaHigh, tIsa] = getBounds(isaKeys, isa);
+
+      const p00 = table[flLow][String(isaLow)];
+      const p01 = table[flLow][String(isaHigh)];
+      const p10 = table[flHigh][String(isaLow)];
+      const p11 = table[flHigh][String(isaHigh)];
+
+      if (!p00 || !p01 || !p10 || !p11) return null;
+
+      const lowRow = interpVec(p00, p01, tIsa);
+      const highRow = interpVec(p10, p11, tIsa);
+      return interpVec(lowRow, highRow, tFl);
+    }
+
+    function update() {
+      const wt = parseFloat(wtSlider.value);
+      const fl = parseFloat(flSlider.value);
+      const isa = parseFloat(isaSlider.value);
+
+      document.getElementById("wtVal").textContent = wt.toFixed(1) + " T";
+      document.getElementById("flVal").textContent = "FL " + fl;
+      document.getElementById("isaVal").textContent = "ISA " + (isa >= 0 ? "+" : "") + isa;
+
+      const wtKeys = Object.keys(DATA).map(Number).sort((a,b) => a-b);
+      const [wLow, wHigh, tW] = getBounds(wtKeys, wt);
+
+      const resLow = calcForWeight(DATA[wLow], fl, isa);
+      const resHigh = calcForWeight(DATA[wHigh], fl, isa);
+
+      const statusBox = document.getElementById("statusBox");
+
+      if (!resLow || !resHigh) {
+        ["outTq","outIas","outTas","outFf"].forEach(id => document.getElementById(id).textContent = "---");
+        statusBox.className = "status error";
+        statusBox.textContent = "מחוץ למעטפת הטבלה (לא קיים נתון בגובה / ΔISA זה)";
+        return;
+      }
+
+      const res = interpVec(resLow, resHigh, tW);
+      document.getElementById("outTq").textContent = res[0].toFixed(1);
+      document.getElementById("outIas").textContent = Math.round(res[1]);
+      document.getElementById("outTas").textContent = Math.round(res[3]);
+      document.getElementById("outFf").textContent = Math.round(res[2]);
+
+      const isOddFl = (fl % 20 !== 0 && fl !== 250);
+      const isMidIsa = (isa % 5 !== 0);
+      if (isOddFl || isMidIsa || tW !== 0) {
+        statusBox.className = "status warn";
+        statusBox.textContent = "מחושב באינטרפולציה ליניארית מתוך הטבלה";
+      } else {
+        statusBox.className = "status";
+        statusBox.textContent = "ערך מדויק מתוך הטבלה (משקל " + wt + "T)";
+      }
+    }
+
+    [wtSlider, flSlider, isaSlider].forEach(el => el.addEventListener("input", update));
+    update();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js");
+    }
+  </script>
+</body>
+</html>
