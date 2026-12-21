@@ -1,4 +1,4 @@
-const CACHE = "atr-cruise-v8";
+const CACHE = "atr-cruise-v1.8";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
