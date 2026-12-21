@@ -346,7 +346,7 @@
 
       const isOddFl = (fl % 20 !== 0 && fl !== 250);
       const isMidIsa = (isa % 5 !== 0);
-      if (isOddFl || isMidIsa || tW !== 0) {
+     if (isOddFl || isMidIsa || (tW !== 0 && tW !== 1)) {
         statusBox.className = "status warn";
         statusBox.textContent = "מחושב באינטרפולציה ליניארית מתוך הטבלה";
       } else {
